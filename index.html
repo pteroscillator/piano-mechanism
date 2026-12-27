@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#000000">
+    <meta name="description" content="The key C3 of a grand and an upright piano in 3D: strike it with a move of the mouse and watch the mechanism work.">
+    <title>Piano Mechanism</title>
+    <link rel="icon" href="favicon.ico" sizes="32x32">
+    <link rel="icon" href="favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="apple-touch-icon.png">
+    <style>
+        :root {
+            --bg: #000; --line: #1a1a1a; --border: #4d4d4d; --border-hover: #999;
+            --text-dim: #808080; --text-mid: #ccc; --text: #fff; --hover-bg: #0d0d0d; --active-bg: #1a1a1a;
+            --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif;
+            --edge: 40px; --panel-top: 84px;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { background: var(--bg); color: var(--text); font-family: var(--font); height: 100vh; height: 100dvh; overflow: hidden; }
+        button, input, select, a { font-family: inherit; }
+        button:focus-visible, a:focus-visible, input:focus-visible { outline: 1px solid var(--text) !important; outline-offset: 2px; }
+        canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
+        canvas:active { cursor: grabbing; }
+        .header { position: fixed; top: 0; left: 0; right: 0; z-index: 100; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: calc(var(--edge) + env(safe-area-inset-top, 0px)) calc(var(--edge) + env(safe-area-inset-right, 0px)) 0 calc(var(--edge) + env(safe-area-inset-left, 0px)); pointer-events: none; }
+        .header > * { pointer-events: auto; }
+        .page-title { font-size: 11px; color: var(--text-dim); text-transform: uppercase; letter-spacing: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .header-actions { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+        .menu-btn { display: block; background: none; border: none; padding: 8px; margin: -8px; color: var(--border-hover); cursor: pointer; line-height: 0; }
+        .menu-btn:hover, .menu-btn[aria-expanded="true"] { color: var(--text); background: none; }
+        .menu-btn svg { display: block; }
+        .panel { position: fixed; z-index: 101; top: calc(var(--panel-top) + env(safe-area-inset-top, 0px)); right: calc(var(--edge) + env(safe-area-inset-right, 0px)); width: 220px; max-height: calc(100vh - var(--panel-top) - var(--edge)); max-height: calc(100dvh - var(--panel-top) - var(--edge) - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--border) transparent; background: rgba(0, 0, 0, 0.85); border: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
+        .panel[hidden] { display: none; }
+        .panel::-webkit-scrollbar { width: 4px; }
+        .panel::-webkit-scrollbar-thumb { background: var(--border); }
+        .qr { display: block; width: 160px; height: 160px; margin: 0 auto; }
+        .panel-section { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
+        .panel p { font-size: 12px; line-height: 1.5; color: var(--border-hover); }
+        .btn, .btn-start, .btn-small { display: inline-block; background: none; border: 1px solid var(--border); color: var(--text); text-transform: uppercase; text-decoration: none; text-align: center; cursor: pointer; }
+        .btn { padding: 8px 20px; font-size: 12px; letter-spacing: 1px; }
+        .btn-small { padding: 4px 8px; font-size: 11px; letter-spacing: 1px; background: rgba(0, 0, 0, 0.6); }
+        .btn-start { display: inline-flex; align-items: center; justify-content: center; gap: 9px; width: 162px; height: 36px; padding: 0; font-size: 14px; letter-spacing: 2px; background: var(--bg); }
+        .btn-start svg { flex: none; }
+        .btn-start .off, .btn-start.active .waves { display: inline; }
+        .btn-start .waves, .btn-start.active .off { display: none; }
+        .btn:hover, .btn-start:hover, .btn-small:hover { border-color: var(--border-hover); background: var(--hover-bg); }
+        .btn.active, .btn-start.active, .btn-small.active { border-color: var(--text); background: var(--active-bg); }
+        .btn-small:disabled { color: var(--border); border-color: var(--line); background: none; cursor: default; }
+        .panel .btn { width: 100%; }
+        .label { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
+
+        /* bottom left: what happened, piano, pedals and view */
+        .dock { position: fixed; z-index: 90; left: calc(var(--edge) + env(safe-area-inset-left, 0px)); bottom: calc(var(--edge) + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+        .dock button { pointer-events: auto; }
+        .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+        .row[hidden] { display: none; }
+        .row .label { min-width: 48px; }
+        #nameBtn { margin-left: 16px; }
+        #lookBtn { min-width: 98px; }
+        #msg { font-size: 14px; min-height: 20px; color: var(--text); }
+        #hist { font-size: 11px; min-height: 16px; color: var(--text-dim); font-variant-numeric: tabular-nums; margin-bottom: 4px; }
+        /* names of the parts */
+        #names { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 70; pointer-events: none; user-select: none; -webkit-user-select: none; }
+        #names[hidden] { display: none; }
+        #names path { stroke: #8c8c8c; stroke-width: 0.8; fill: none; }
+        #names circle { fill: #fff; stroke: #000; stroke-width: 0.8; }
+        #names text { font-size: 11px; fill: #e6e6e6; text-anchor: middle; paint-order: stroke; stroke: #000; stroke-width: 3px; stroke-linejoin: round; }
+        /* where to strike when the key itself is out of the picture */
+        #strike { position: fixed; z-index: 80; right: var(--edge); width: 21vw; border-top: 1px dashed var(--border-hover); padding-top: 6px; font-size: 11px; color: var(--border-hover); pointer-events: none; }
+        #strike[hidden] { display: none; }
+        @media (max-width: 768px) {
+            :root { --edge: 16px; --panel-top: 64px; }
+            .header { padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+            .panel { left: calc(var(--edge) + env(safe-area-inset-left, 0px)); width: auto; }
+                .btn { min-height: 40px; }
+            .btn-small { min-width: 36px; min-height: 36px; }
+            .dock { right: var(--edge); }
+            .row .label { min-width: 0; width: 100%; }
+            #strike { left: var(--edge); width: auto; border-top-color: var(--text); padding-top: 5px; text-align: right; }
+            #strike span { display: inline-block; padding: 3px 7px; background: rgba(0, 0, 0, 0.8); color: var(--text-mid); }
+            #nameBtn { margin-left: 0; }
+            #views { gap: 5px; }
+            #views button { padding: 4px 6px; }
+        }
+    </style>
+</head>
+<body>
+    <canvas id="view" role="img" aria-label="One key of a grand piano and its mechanism in 3D. Move the pointer down onto the white key to strike it."></canvas>
+
+    <svg id="names" aria-hidden="true" hidden></svg>
+
+    <header class="header">
+        <div class="page-title">Piano Mechanism</div>
+        <div class="header-actions">
+            <button id="toggle" class="btn-start" aria-label="Sound" aria-pressed="false"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><mask id="gap" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><path d="M0 0h24v24H0z" fill="#fff" stroke="none"/><path d="M3.5 3.5l17 17" stroke="#000" stroke-width="4.2"/></mask><g class="off"><path mask="url(#gap)" d="M4.4 8.8h4.8L15.6 3.8v16.4L9.2 15.2H4.4z" fill="currentColor"/><path d="M3.5 3.5l17 17"/></g><g class="waves"><path d="M2.8 9h3.9L12 4.6v14.8L6.7 15H2.8z" fill="currentColor"/><path d="M15.6 9.2a4 4 0 0 1 0 5.6M18.4 6.4a8 8 0 0 1 0 11.2"/></g></svg><span id="toggleText">Sound off</span></button>
+            <button class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="panel"><svg width="28" height="28" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="20" fill="currentColor"/><rect x="11" y="12.5" width="18" height="3" fill="#000"/><rect x="11" y="18.5" width="18" height="3" fill="#000"/><rect x="11" y="24.5" width="18" height="3" fill="#000"/></svg></button>
+        </div>
+    </header>
+
+    <div class="panel" id="panel" hidden>
+        <img src="pteroscillator-QRcode.svg" class="qr" width="160" height="160" alt="QR code to pteroscillator.github.io">
+        <div class="panel-section">
+            <p>The key C3 of a grand or an upright piano. Move the pointer down onto the white key: no click needed. The faster the move, the louder the note. Press slowly and everything moves, but the hammer never reaches the strings.</p>
+            <p>Drag to turn, scroll to zoom.</p>
+            <p>Pedals: click to press or release, or hold the left, down and right arrow keys.</p>
+        </div>
+        <div class="panel-section">
+            <a class="btn" href="sources.html" target="_blank" rel="noopener">Sources</a>
+            <a class="btn exit-link" href="https://pteroscillator.github.io/">Exit</a>
+        </div>
+    </div>
+
+    <div class="dock">
+        <div id="msg" aria-live="polite">Move the pointer down onto the white key.</div>
+        <div id="hist">Drag to turn, scroll to zoom.</div>
+        <div class="row" id="pianos"><span class="label">Piano</span></div>
+        <div class="row" id="pedals"><span class="label">Pedal</span></div>
+        <div class="row" id="views"><span class="label">View</span></div>
+    </div>
+    <div id="strike" hidden><span>Move down across this line to play</span></div>
+
+    <script src="lib/three.min.js"></script>
+    <script src="lib/GLTFLoader.js"></script>
+    <script src="lib/OrbitControls.js"></script>
+    <script src="action-data.js"></script>
+    <script src="action-physics.js"></script>
+    <script src="upright-data.js"></script>
+    <script src="upright-physics.js"></script>
+    <script src="action-gesture.js"></script>
+    <script src="action-sound.js"></script>
+    <script src="action-names.js"></script>
+    <script src="action-textures.js"></script>
+    <script src="action-realistic.js"></script>
+    <script src="action-pianos.js"></script>
+    <script>
+    const $ = id => document.getElementById(id), canvas = $('view');
+    const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // ======== simulation: the finger, the notes (all lengths in mm, times in s unless said)
+    const H = ActionPhysics.H, G = ActionGesture.create(0.4), PIANOS = ActionPianos, HEAD_Z = -4.75;
+    let M = null, S = null, A = null, F = null;        // the piano on screen: M what it is, S its physics, A its sounds, F the finger in its physics
+    for (const k in PIANOS) {                          // both simulations exist from the start, the 3D model and the sounds are loaded at the first use
+        const m = PIANOS[k]; m.S = m.physics().create(); m.A = ActionSound.create(...m.sounds); m.S.finger.on = true; m.S.finger.y = 1;
+        m.A.onload = () => { if (m === M) soundState(); };
+    }
+    function take(name) { M = PIANOS[name]; S = M.S; A = M.A; F = S.finger; }
+    take('grand');
+    let fy = 60, seg = null, fx = 215;                 // finger height above the keytop at rest, place along the key
+    function finger(h) {                               // h in ms. The gesture queue is read in simulated time: slow motion keeps the real force
+        if (!seg && G.queue.length) { const s = G.queue.shift(); seg = { y: s.y, v: (s.y - fy) / s.dt, left: s.dt }; }
+        if (!seg) F.vy = 0;
+        else { F.vy = seg.v; fy += seg.v * h; seg.left -= h; if (seg.left <= 0) { fy = seg.y; seg = null; } }
+        F.x = fx / 1e3; F.y = (M.top + fy) / 1e3;
+    }
+    const REC = 25;                                    // checks every 0.25 ms
+    let n = 0, ends = 0, ring = 0, closest = 99, deepAt = null, played = false, told = false, pressed = false, rise = 0, dampedNow = true;
+    let debt = 0, quiet = 0;
+    const FULL = 0.21;                                 // speed of a key let go at once, m/s
+    const word = v => v < 0.8 ? 'very soft' : v < 1.6 ? 'soft' : v < 3 ? 'medium' : v < 4.6 ? 'loud' : 'very loud', log = [];
+    const tell = text => { $('msg').textContent = text; };
+    const pedalMoving = () => { for (const k in S.press) if (S.press[k] !== S.pedal[k]) return true; return false; }, second = () => S.pedal[M.second];
+    function say(text, short) { $('msg').textContent = text; log.unshift(short); log.length = Math.min(log.length, 6); $('hist').textContent = 'Last: ' + log.join(', '); }
+    const lastFelt = () => S.pedal.muffler > 0.8;
+    function step() {
+        finger(H * 1e3); S.step(); n++;
+        if (S.hit && S.hit.v < (played ? 0.15 : M.quietest)) S.hit = null;        // the hammer grazes the strings: inaudible
+        if (S.hit) {
+            const v = S.hit.v; S.hit = null; ring = Math.min(6, 1.2 + v); played = true;
+            A.strike(v, ends - S.t, M.muted(S)); say(`Hammer at ${v.toFixed(1)} m/s, ${word(v)}.`, v.toFixed(1) + ' m/s');
+        }
+        if (n % REC) return;
+        if (S.onSostenuto != null) { tell(S.onSostenuto ? 'Sostenuto: the damper was up, so the blade holds it up.' : 'Sostenuto: the damper was down, so nothing is held. Press the key first.'); S.onSostenuto = null; }
+        ring *= S.damped() ? 0.994 : 0.99992;
+        if (S.damped() !== dampedNow) { dampedNow = !dampedNow; if (dampedNow) A.damp(ends - S.t); }
+        const dip = S.dip() * 1e3;
+        // the key is back at rest: its noise follows the speed of the return
+        rise = dip > 9 ? 0 : Math.max(rise, S.v[0] * 0.2278);
+        if (dip > 4) pressed = true; else if (pressed && dip < 1.2) { pressed = false; A.noise('key', Math.min(1, rise / FULL)); }
+        if (dip > 4) closest = Math.min(closest, S.gap() * 1e3);
+        if (dip > 9.6) {
+            if (deepAt === null) deepAt = S.t;
+            if (!played && !told && S.t - deepAt > 0.06) { told = true; const what = lastFelt() ? 'felt' : 'strings'; say(closest > 0.3 ? `Silent: the hammer stopped ${closest.toFixed(1)} mm from the ${what}.` : `Silent: the hammer only brushed the ${what}.`, 'silent'); }
+        }
+        if (dip < 6) { deepAt = null; played = told = false; if (dip < 4) closest = 99; }
+        // nothing moves any more: the simulation can sleep until the finger comes back
+        const still = !pedalMoving() && fy > 3 && !seg && !G.queue.length && ring < 0.02 && Math.abs(S.damperV || 0) < 0.01 && S.v.every(v => Math.abs(v) < 0.02);
+        quiet = still ? quiet + REC * H : 0;
+    }
+
+    // ======== 3D
+    let renderer, scene, camera, controls, tip, dirty = true, keep = false, prev = 0, fly = null;
+    let plainLight, studio = null, real = true;        // real: the realistic look is on
+    let held = false;                                  // the sostenuto blade holds this damper
+    function pose(q, da, x, y, ringing, now, sustain, sostenuto, soft) {
+        const side = M.pose(M.body, q, da, ringing, now, sustain, sostenuto, soft, held);
+        tip.visible = y < 58; tip.position.set(x, M.top + y, (x > M.head ? HEAD_Z : 0) + side);
+    }
+
+    let namesOn = false, arrangeNext = false;   // labels of the parts
+    let viewName = 'Whole', moved = false;
+    function place(name) {
+        const v = M.views[name], half = Math.tan(camera.fov * Math.PI / 360), phone = innerWidth < 769;
+        // on a phone the text takes the lower part of the screen: fit the piano between the header and the text
+        const low = phone ? Math.max(260, document.querySelector('.dock').getBoundingClientRect().top - (name === 'Action' ? 78 : 0)) : innerHeight, high = phone ? 60 : 0, d = 1.12 * Math.max(v.h / 2 / half * innerHeight / (low - high), v.w / 2 / (half * camera.aspect));
+        const at = new THREE.Vector3(...v.at); at.y -= phone ? (innerHeight - low - high) / innerHeight * half * d : 0.05 * v.h;
+        return { at, pos: new THREE.Vector3(...v.from).normalize().multiplyScalar(d).add(at) };
+    }
+    function go(name, now) {
+        viewName = name; moved = false; mark('views', name); const to = place(name);
+        if (now || calm) { controls.target.copy(to.at); camera.position.copy(to.pos); fly = null; } else fly = { t: 0, a0: controls.target.clone(), p0: camera.position.clone(), a1: to.at, p1: to.pos };
+        dirty = true;
+    }
+    function resize() {
+        renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+        if (!moved) go(viewName, true); dirty = true;
+    }
+
+    // where the keytop is on the screen
+    const v3 = new THREE.Vector3(), scr = (x, y, z) => { v3.set(x, y, z).project(camera); return { x: (v3.x + 1) / 2 * innerWidth, y: (1 - v3.y) / 2 * innerHeight }; };
+    const zAt = x => x > M.head ? HEAD_Z : 0;
+    let zone = { line: true, off: false };
+    function findKey() {
+        camera.updateMatrixWorld(); const TOP = M.top, a = scr(M.x0, TOP, 0), b = scr(M.x1, TOP, HEAD_Z), h = scr(M.press, TOP, HEAD_Z), up = scr(M.press, TOP + 10, HEAD_Z);
+        const c = [[M.head, 6.5], [M.head, -16], [M.x1 + 2, 6.5], [M.x1 + 2, -16]].map(p => scr(p[0], TOP, p[1]).x);
+        zone = { a, b, h, line: Math.abs(b.x - a.x) > 90, left: Math.min(...c) - 12, right: Math.max(...c) + 12, k: Math.max(0.8, Math.hypot(up.x - h.x, up.y - h.y) / 10) };
+        zone.off = h.x < 30 || h.x > innerWidth - 30 || h.y < 90 || h.y > innerHeight - 50;           // the key front is out of the picture
+        if (zone.off) { zone.h = { x: innerWidth * 0.85, y: innerWidth < 769 ? document.querySelector('.dock').getBoundingClientRect().top - 40 : innerHeight * 0.6 }; zone.line = false; zone.left = innerWidth < 769 ? 0 : innerWidth * 0.74; zone.right = innerWidth; zone.k = 2.27; $('strike').style.top = zone.h.y + 'px'; }
+        $('strike').hidden = !zone.off;
+        G.gain = 0.4 * zone.k / 2.27;       // the same hand move gives the same force in every view
+    }
+    function aim(px, py) {
+        let x = M.press, y = zone.h.y, inside = px > zone.left && px < zone.right;
+        if (zone.line) { const t = (px - zone.a.x) / (zone.b.x - zone.a.x); inside = t > -0.02 && t < 1.06; x = M.x0 + (M.x1 - M.x0) * Math.min(1, Math.max(0, t)); y = scr(x, M.top, zAt(x)).y; }
+        return { p: (y - py) / zone.k, x, inside };
+    }
+
+    function start3D() {
+        renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.outputEncoding = THREE.sRGBEncoding;
+        scene = new THREE.Scene(); scene.background = new THREE.Color('#000'); camera = new THREE.PerspectiveCamera(28, 1, 10, 6000);
+        plainLight = new THREE.Group(); scene.add(plainLight); plainLight.add(new THREE.HemisphereLight(0xffffff, 0x4a4a50, 0.62));
+        for (const [x, y, z, i] of [[250, 600, 500, 0.5], [-500, 250, -400, 0.3]]) { const l = new THREE.DirectionalLight(0xffffff, i); l.position.set(x, y, z); plainLight.add(l); }
+        controls = new THREE.OrbitControls(camera, canvas); controls.enableDamping = true; controls.dampingFactor = 0.12; controls.minDistance = 120; controls.maxDistance = 3500; controls.minPolarAngle = 0.05; controls.maxPolarAngle = 1.62;
+        controls.addEventListener('start', () => { fly = null; moved = true; mark('views', ''); });
+        controls.addEventListener('change', () => { dirty = true; });
+        const ghost = new THREE.MeshStandardMaterial({ color: '#fff', transparent: true, opacity: 0.28, depthWrite: false, roughness: 0.6 });
+        tip = new THREE.Mesh(new THREE.LatheGeometry([...[...Array(9)].map((_, i) => new THREE.Vector2(7 * Math.sin(i * Math.PI / 16), 7 - 7 * Math.cos(i * Math.PI / 16))), new THREE.Vector2(7, 50), new THREE.Vector2(6.3, 53), new THREE.Vector2(4, 55), new THREE.Vector2(0, 55.6)], 28), ghost);
+        scene.add(tip); addEventListener('resize', resize);
+        choose(location.hash === '#upright' ? 'upright' : 'grand');
+        addEventListener('hashchange', () => { const k = location.hash.slice(1); if (PIANOS[k]) choose(k); });
+    }
+
+    // ======== which piano. Its model and its sounds are loaded at the first use
+    // ======== realistic or schematic. The realistic model is loaded at the first use, for each piano
+    async function dress(m) {                          // false if it cannot be loaded: the page then goes on as a schematic
+        try { studio = studio || ActionRealistic.create(THREE, renderer); const parts = await (m.realLoading = m.realLoading || model(m.realFiles)); if (!m.real) { if (!studio.lights.parent) scene.add(studio.lights); studio.dress(m, parts); } return true; }
+        catch (e) { m.realLoading = null; real = false; return false; }
+    }
+    async function look() {
+        const m = M, name = () => { $('lookBtn').textContent = real ? 'Schematic' : 'Realistic'; }; name(); if (!m.body) return;      // still loading: choose() calls look() again
+        if (real && !m.real) { tell('Loading the realistic parts...'); const ok = await dress(m); name(); if (M === m) tell(ok ? 'Move the pointer down onto the white key.' : 'The realistic parts could not be loaded.'); }
+        if (M !== m) return; if (studio) studio.show(m, real && !!m.real); plainLight.visible = !(real && m.real); dirty = true;
+    }
+
+    const script = src => new Promise((ok, no) => { const e = document.createElement('script'); e.src = src; e.onload = ok; e.onerror = no; document.head.append(e); });
+    async function model([src, key]) {
+        await script(src); const bytes = Uint8Array.from(atob(window[key]), c => c.charCodeAt(0)); window[key] = null;
+        return (await new Promise((ok, no) => new THREE.GLTFLoader().parse(bytes.buffer, '', ok, no))).scene;
+    }
+    async function build(m, name) {
+        const root = await model(m.files), body = {}; root.scale.setScalar(1000);
+        for (const k of m.parts) body[k] = root.getObjectByName(k);
+        for (const k of m.bends) root.getObjectByName(k).visible = false;                                         // these bend: drawn by action-pianos.js
+        ActionTextures.apply(body, THREE, renderer, name);
+        m.group = new THREE.Group(); m.group.add(root); m.group.visible = false; scene.add(m.group); m.pose = m.scene(THREE, m.group);
+        m.svg = document.createElementNS('http://www.w3.org/2000/svg', 'g'); m.svg.style.display = 'none'; $('names').append(m.svg);
+        m.pose(body, m.S.q, m.S.damper || 0, 0, 0); m.group.updateMatrixWorld(true); m.names = ActionNames.create(m.svg, body, THREE, name); m.body = body;
+        m.A.load().catch(() => { m.A.error = 'The sounds could not be loaded.'; if (m === M) soundState(); });
+    }
+    let asked = null, running = false;
+    async function choose(name) {
+        if (asked === name) return; asked = name; const m = PIANOS[name]; mark('pianos', name);
+        if (!m.body) {
+            tell('Loading the ' + m.title + ' piano...');
+            try { await (m.loading = m.loading || build(m, name)); } catch (e) { m.loading = null; if (asked === name) { asked = null; tell('The model could not be loaded.'); if (running) mark('pianos', M.title); } return; }
+        }
+        if (real && !m.real) await dress(m);           // before the piano appears, so that the schematic does not flash
+        if (asked !== name) return;                    // another choice was made meanwhile
+        // the piano that leaves: key up, pedals up, silence
+        for (const k in foot) { foot[k].locked = false; setPedal(k, false, true); } const on = A.on; if (M !== m && on) A.stop();
+        for (const k in PIANOS) if (PIANOS[k].body) { PIANOS[k].group.visible = PIANOS[k] === m; PIANOS[k].svg.style.display = PIANOS[k] === m ? '' : 'none'; }
+        F.y = 1; F.vy = 0; take(name); look(); if (on) A.start();
+        G.over = false; G.queue.length = 0; G.f = fy = 60; seg = null; fx = M.press; held = false;
+        n = ring = rise = debt = quiet = 0; closest = 99; deepAt = null; played = told = pressed = false; dampedNow = S.damped(); S.hit = null;
+        pedals(); canvas.setAttribute('aria-label', M.label); soundState(); arrangeNext = true;
+        log.length = 0; tell('Move the pointer down onto the white key.'); if (!A.error) $('hist').textContent = 'Drag to turn, scroll to zoom.';
+        moved = false; resize(); if (location.hash.slice(1) !== name && (running || location.hash)) location.replace('#' + name);
+        if (!running) { running = true; requestAnimationFrame(t => { prev = t; frame(t); }); }
+    }
+
+    function frame(now) {
+        requestAnimationFrame(frame);
+        const dt = Math.min(40, now - prev); prev = now; let show = dirty || keep; const turned = dirty || !!fly; keep = false;
+        if (fly) {
+            fly.t = Math.min(1, fly.t + dt / 700); const e = fly.t * fly.t * (3 - 2 * fly.t);
+            controls.target.lerpVectors(fly.a0, fly.a1, e); camera.position.lerpVectors(fly.p0, fly.p1, e); if (fly.t === 1) fly = null; show = true;
+        }
+        controls.update(); const cam = turned || dirty; if (dirty) show = true; dirty = false;
+        if (show) findKey(); if (cam) arrangeNext = true;
+        if (seg || G.queue.length || fy < 3 || pedalMoving()) quiet = 0;
+        if (quiet < 0.2 || show) {
+            if (quiet < 0.2) { debt += dt / 1e3 / H; const k = Math.floor(debt); debt -= k; ends = S.t + k * H; for (let i = 0; i < k; i++) step(); }
+            held = S.held || false;
+            pose(S.q, S.damper || 0, fx, fy, ring, now, S.pedal.sustain, second(), S.pedal.soft); show = true;
+        }
+        if (show) renderer.render(scene, camera);
+        if (namesOn && show) {
+            const names = M.names;
+            if (arrangeNext) names.face(camera);
+            if (names.look(camera, 8) || names.settled(camera)) arrangeNext = true; if (names.busy()) keep = true;
+            if (arrangeNext) { arrangeNext = false; names.arrange(camera, [...document.querySelectorAll('.page-title, .header-actions, .dock > *, .panel:not([hidden]), #strike:not([hidden])')].map(e => e.getBoundingClientRect())); }
+            if (names.draw(camera, calm)) keep = true;
+        }
+    }
+
+    // ======== pointer. Without a button: the finger. With a button: the camera
+    let dragging = false, touchPlay = false;
+    function onMove(e) {
+        if (!running || dragging) return;
+        const all = e.getCoalescedEvents ? e.getCoalescedEvents() : [], over = e.target instanceof Element && e.target.closest('.panel, .header button');
+        for (const c of all.length ? all : [e]) {
+            const k = aim(c.clientX, c.clientY); if (over) k.inside = false;
+            G.move(k.p, k.inside, c.timeStamp); if (G.over) fx = k.x;
+        }
+    }
+    const letGo = () => { if (G.over) G.leave(); };
+    canvas.addEventListener('pointerdown', e => {
+        if (e.pointerType !== 'mouse') { const k = aim(e.clientX, e.clientY); touchPlay = e.isPrimary && k.inside && k.p > -45 && k.p < 90; controls.enabled = !touchPlay; if (touchPlay) { onMove(e); return; } }
+        dragging = true;
+    }, true);                                            // before the camera controls
+    const up = e => {
+        if (touchPlay && e.isPrimary) { touchPlay = false; controls.enabled = true; letGo(); }
+        if (dragging) { dragging = false; findKey(); if (G.over) G.sync(aim(e.clientX, e.clientY).p); }
+    };
+    addEventListener('pointerup', up); addEventListener('pointercancel', up); addEventListener('pointermove', onMove);
+    document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse' && !dragging) { onMove(e); G.exit(); } });
+    addEventListener('blur', letGo);
+
+    // ======== sound
+    // the button shows the state. Any click on the page turns the sound on, unless the user has turned it off with the button
+    let wanted = true;
+    function soundState() { $('toggleText').textContent = A.on ? 'Sound on' : 'Sound off'; $('toggle').classList.toggle('active', A.on); $('toggle').setAttribute('aria-pressed', A.on); if (A.error) $('hist').textContent = A.error; }
+    const toggle = () => { wanted = !A.on; if (A.on) A.stop(); else A.start(); soundState(); };
+    const soundOn = () => { if (wanted && !A.on) { A.start(); soundState(); } };
+    $('toggle').onclick = toggle; canvas.addEventListener('pointerup', soundOn);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && A.on && A.ctx.state !== 'running') { A.stop(); soundState(); } });
+    document.addEventListener('keydown', e => { if (e.code !== 'Space') return; e.preventDefault(); if (!e.repeat) toggle(); });
+    document.addEventListener('keyup', e => { if (e.code === 'Space') e.preventDefault(); });
+
+    // ======== controls
+    const mk = (row, text, fn, cls = 'btn-small', key = text) => { const b = document.createElement('button'); b.className = cls; b.textContent = text; b.dataset.k = key; b.onclick = () => { soundOn(); fn(); }; $(row).append(b); return b; };
+    function mark(row, key) { $(row).querySelectorAll('button:not(#nameBtn):not(#lookBtn)').forEach(b => b.classList.toggle('active', b.dataset.k === String(key))); }
+    for (const [t, k] of [['Grand', 'grand'], ['Upright', 'upright']]) mk('pianos', t, () => choose(k), 'btn-small', k);
+    for (const v in PIANOS.grand.views) mk('views', v, () => go(v));
+    mk('views', 'Names', () => { namesOn = !namesOn; $('names').toggleAttribute('hidden', !namesOn); dirty = true; const b = $('nameBtn'); b.classList.toggle('active', namesOn); b.setAttribute('aria-pressed', namesOn); }).id = 'nameBtn';
+    $('nameBtn').setAttribute('aria-pressed', 'false');
+    mk('views', real ? 'Schematic' : 'Realistic', () => { real = !real; look(); }).id = 'lookBtn'; $('lookBtn').setAttribute('aria-label', 'Switch between realistic and schematic');
+
+    // ======== pedals, in the order of the piano. A click presses or releases, an arrow key holds
+    const foot = {}, keyMode = matchMedia('(hover: hover)').matches;
+    function setPedal(k, on, quietly) { const f = foot[k]; if ((S.press[k] > 0) === on) return; S.press[k] = on ? 1 : 0; quiet = 0; f.b.classList.toggle('active', on); f.b.setAttribute('aria-pressed', on);
+        if (k === 'sustain' && !quietly) { if (on) A.noise('down'); else { A.hush('down', 0.08); A.noise('up', 1, 0.04); } }
+        if (on && f.text) tell(f.text); }
+    function pedals() {
+        $('pedals').querySelectorAll('button').forEach(b => b.remove()); for (const k in foot) delete foot[k];
+        for (const [k, name, code, arrow, text] of M.pedals) {
+            const b = mk('pedals', keyMode ? `${name} ${arrow}` : name, () => { foot[k].locked = !foot[k].locked; setPedal(k, foot[k].locked); }, 'btn-small', k);
+            b.setAttribute('aria-pressed', 'false'); b.setAttribute('aria-label', name + ' pedal'); foot[k] = { b, code, text, locked: false };
+        }
+    }
+    const byCode = c => Object.keys(foot).find(k => foot[k].code === c);
+    document.addEventListener('keydown', e => { const k = byCode(e.code); if (!k || e.metaKey || e.ctrlKey || e.altKey) return; e.preventDefault(); if (!e.repeat) { soundOn(); setPedal(k, true); } });
+    document.addEventListener('keyup', e => { const k = byCode(e.code); if (k && !foot[k].locked) setPedal(k, false); });
+    addEventListener('blur', () => { for (const k in foot) if (!foot[k].locked) setPedal(k, false); });
+    const menuBtn = $('menuBtn'), panel = $('panel');
+    function setPanel(open) { panel.hidden = !open; menuBtn.setAttribute('aria-expanded', String(open)); dirty = true; }
+    menuBtn.addEventListener('click', e => { e.stopPropagation(); setPanel(panel.hidden); });
+    document.addEventListener('click', e => { if (!panel.hidden && !panel.contains(e.target)) setPanel(false); });
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !panel.hidden) setPanel(false); });
+
+    try { start3D(); } catch (e) { $('msg').textContent = 'This page needs WebGL, which is not available in this browser.'; }
+    </script>
+</body>
+</html>
