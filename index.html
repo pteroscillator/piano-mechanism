@@ -43,10 +43,11 @@
         .panel[hidden] { display: none; }
         .panel::-webkit-scrollbar { width: 4px; }
         .panel::-webkit-scrollbar-thumb { background: var(--border); }
-        .qr { display: block; width: 160px; height: 160px; margin: 0 auto; }
+        .qr-link { display: block; width: 160px; margin: 0 auto; flex-shrink: 0; }
+        .qr { display: block; width: 160px; height: 160px; }
         .panel-section { display: flex; flex-direction: column; gap: 12px; padding-top: 16px; border-top: 1px solid var(--line); }
         .panel p { font-size: 12px; line-height: 1.5; color: var(--border-hover); }
-        .panel .version { font-size: 11px; text-align: center; color: var(--text-dim); }
+        .panel .credit p { font-size: 11px; text-align: center; color: var(--text-dim); }
         .btn, .btn-start, .btn-small { display: inline-block; background: none; border: 1px solid var(--border); color: var(--text); text-transform: uppercase; text-decoration: none; text-align: center; cursor: pointer; }
         .btn { padding: 8px 20px; font-size: 12px; letter-spacing: 1px; }
         .btn-small { padding: 4px 8px; font-size: 11px; letter-spacing: 1px; background: rgba(0, 0, 0, 0.6); }
@@ -58,6 +59,7 @@
         .btn.active, .btn-start.active, .btn-small.active { border-color: var(--text); background: var(--active-bg); }
         .btn-small:disabled { color: var(--border); border-color: var(--line); background: none; cursor: default; }
         .panel .btn { width: 100%; }
+        .panel a.btn { display: flex; align-items: center; justify-content: center; }   /* a link does not centre its text in height */
         .label { font-size: 11px; color: var(--text-dim); letter-spacing: 1px; text-transform: uppercase; }
 
         /* bottom left: what happened, piano, pedals and view */
@@ -109,17 +111,20 @@
     </header>
 
     <div class="panel" id="panel" hidden>
-        <img src="pteroscillator-QRcode.svg" class="qr" width="160" height="160" alt="QR code to pteroscillator.github.io">
+        <a class="qr-link" href="https://pteroscillator.github.io/"><img src="pteroscillator-QRcode.svg" class="qr" width="160" height="160" alt="QR code to pteroscillator.github.io"></a>
+        <a class="btn" href="https://pteroscillator.github.io/">Home</a>
+        <a class="btn" href="sources.html" target="_blank" rel="noopener">Sources</a>
         <div class="panel-section">
             <p>This is one key, C3, of a grand and of an upright piano, with everything it moves on its way to the strings. The movement is not a recorded animation: it is computed live, based on measurements of two real piano mechanisms.</p>
             <p>Move the pointer down onto the white key: no click needed. The faster the move, the louder the note. Press slowly and everything moves, but the hammer never reaches the strings.</p>
             <p>Drag to turn, scroll to zoom.</p>
             <p>Pedals: click to press or release, or hold the left, down and right arrow keys.</p>
         </div>
-        <div class="panel-section">
-            <a class="btn" href="sources.html" target="_blank" rel="noopener">Sources</a>
-            <a class="btn exit-link" href="https://pteroscillator.github.io/">Exit</a>
-            <p class="version">v1.0.0</p>
+        <div class="panel-section credit">
+            <div>
+                <p>by pteroscillator</p>
+                <p>v1.0.1</p>
+            </div>
         </div>
     </div>
 
